@@ -28,10 +28,3 @@ staticfiles/
 
 # OS
 .DS_Store
-
-
-eventhub-database
-# Elastic Beanstalk Files
-.elasticbeanstalk/*
-!.elasticbeanstalk/*.cfg.yml
-!.elasticbeanstalk/*.global.yml
