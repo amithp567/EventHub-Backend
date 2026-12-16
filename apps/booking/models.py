@@ -6,7 +6,7 @@ from django.core.validators import MinValueValidator
 import secrets
 
 
-class Status(models.TextChoices):
+class BookingStatus(models.TextChoices):
 
     CANCELLED = 'CANCELLED', 'Cancelled'
     CONFIRMED = 'CONFIRMED', 'Confirmed'
@@ -57,8 +57,8 @@ class Booking(models.Model):
 
     status = models.CharField(
         max_length=100,
-        choices=Status.choices,
-        default=Status.CONFIRMED
+        choices=BookingStatus.choices,
+        default=BookingStatus.CONFIRMED
     )
 
     seats = models.PositiveIntegerField(

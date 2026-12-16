@@ -4,6 +4,10 @@ from apps.authentication.models import User
 from datetime import timedelta
 import secrets
 
+class EventStatus(models.TextChoices):
+    OPEN = "OPEN", "Open"
+    CLOSED = "CLOSED", "Closed"
+
 
 class Category(models.TextChoices):
 
@@ -59,6 +63,12 @@ class Event(models.Model):
         max_length=300
     )
 
+    status = models.CharField(
+        max_length=10,
+        choices=EventStatus.choices,
+        default=EventStatus.OPEN
+    )
+
     description = models.TextField(
         null=True,
         blank=True
@@ -93,6 +103,9 @@ class Event(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

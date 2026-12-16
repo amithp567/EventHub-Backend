@@ -71,6 +71,19 @@ class User(AbstractUser):
         default=Role.USER
     )
 
+    profile_photo = models.ImageField(
+        upload_to='profile-photo/',
+        null=True,
+        blank=True
+    )
+    
+    google_id = models.CharField(
+        max_length=255,
+        unique=True,
+        null=True,
+        blank=True
+    )
+
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['full_name']
 

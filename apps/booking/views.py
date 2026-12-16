@@ -11,7 +11,7 @@ from .serializers import (
     ListBookingSerializer
 )
 from django.shortcuts import get_object_or_404
-from apps.event.models import Event
+from apps.event.models import Event, EventStatus
 from apps.booking.models import Booking
 from apps.common.responses import api_response
 from django.db import transaction
@@ -21,14 +21,21 @@ from rest_framework.exceptions import (
     ValidationError, 
     PermissionDenied
 )
-from .models import Status
+from .models import BookingStatus
 from .filters import BookingFilter
 from rest_framework.filters import (
     OrderingFilter
 )
 from django_filters.rest_framework import DjangoFilterBackend
 from apps.common.paginations import BookingPagination
-from django.db.models import Case, When, Value, IntegerField
+from django.db.models import (
+    Case, 
+    When, 
+    Value, 
+    IntegerField
+)
+import logging
+logger = logging.getLogger("cancellation")
 
 
 class BookingView(GenericAPIView):
@@ -42,6 +49,11 @@ class BookingView(GenericAPIView):
             id=self.kwargs['pk']
         )
 
+        if event.is_deleted or event.status == EventStatus.CLOSED:
+            raise ValidationError(
+                "Can't book ticket from closed or deleted event."
+            )
+        
         serializer = self.get_serializer(
             data=request.data,
             context={'event': event}
@@ -98,11 +110,12 @@ class ListBookingView(ListAPIView):
             'event'
         ).order_by(
             Case(
-                When(Status=Status.CONFIRMED, then=Value(1)),
-                When(Status=Status.COMPLETED, then=Value(2)),
-                When(Status=Status.CANCELLED, then=Value(3)),
+                When(status=BookingStatus.CONFIRMED, then=Value(1)),
+                When(status=BookingStatus.COMPLETED, then=Value(2)),
+                When(status=BookingStatus.CANCELLED, then=Value(3)),
                 output_field=IntegerField()
             ),
+            '-event__date',
             '-created_at'
         )
 
@@ -112,8 +125,9 @@ class BookingCancelView(GenericAPIView):
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
+
         booking = get_object_or_404(
-            Booking,
+            Booking.objects.select_for_update(),
             id=self.kwargs['pk']
         )
 
@@ -122,9 +136,14 @@ class BookingCancelView(GenericAPIView):
                 'You cannot cancel another user\'s booking.'
             )
 
-        if booking.status == Status.CANCELLED:
+        if booking.status == BookingStatus.CANCELLED:
             raise ValidationError(
                 'This booking is already cancelled.'
+            )
+
+        if booking.status == BookingStatus.COMPLETED:
+            raise ValidationError(
+                'Completed bookings cannot be cancelled.'
             )
 
         event = booking.event
@@ -134,14 +153,27 @@ class BookingCancelView(GenericAPIView):
                 'This event has already ended.'
             )
 
-        booking.status = Status.CANCELLED
-        booking.save(update_fields=['status'])
+        try:
+            booking.status = BookingStatus.CANCELLED
+            booking.save(update_fields=['status'])
 
-        event.available_seats = F('available_seats') + booking.seats
-        event.save(update_fields=['available_seats'])
+            event.available_seats = F('available_seats') + booking.seats
+            event.save(update_fields=['available_seats'])
+
+        except Exception:
+            logger.exception(
+                "Booking cancellation failed. Booking: %s, User: %s",
+                booking.id,
+                request.user.id
+            )
+            raise
+
+        logger.info(
+            "Booking cancelled successfully. Booking: %s, User: %s",
+            booking.id,
+            request.user.id
+        )
 
         return api_response(
             message='Booking cancelled successfully.'
         )
-
-

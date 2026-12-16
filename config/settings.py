@@ -18,6 +18,8 @@ from datetime import timedelta
 BASE_DIR = Path(__file__).resolve().parent.parent
 from dotenv import load_dotenv
 load_dotenv(BASE_DIR / '.env')
+from celery.schedules import crontab
+from kombu import Queue
 
 
 # Quick-start development settings - unsuitable for production
@@ -252,18 +254,33 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
-CELERY_BROKER_URL = "redis://127.0.0.1:6379/0"
 
+
+CELERY_BROKER_URL = "redis://127.0.0.1:6379/0"
 CELERY_RESULT_BACKEND = "redis://127.0.0.1:6379/1"
 
 CELERY_TIMEZONE = "Asia/Kolkata"
-
 CELERY_ENABLE_UTC = True
 
+CELERY_TASK_QUEUES = (
+    Queue("emails"),
+    Queue("background"),
+)
+
+CELERY_TASK_DEFAULT_QUEUE = "background"
+
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+
 CELERY_BEAT_SCHEDULE = {
-    "complete-expired-bookings-every-minute": {
+    "complete-expired-bookings": {
         "task": "apps.booking.tasks.complete_expired_bookings",
-        "schedule": 60.0,
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "background"},
+    },
+    "complete-expired-events": {
+        "task": "apps.event.tasks.complete_expired_events",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "background"},
     },
 }
 
@@ -311,3 +328,47 @@ SPECTACULAR_SETTINGS = {
 
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": "redis://127.0.0.1:6379/2",
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+        "TIMEOUT": 300,
+    }
+}
+
+
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend"
+)
+
+EMAIL_HOST = os.getenv("EMAIL_HOST")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", 587))
+
+EMAIL_USE_TLS = os.getenv(
+    "EMAIL_USE_TLS", "True"
+).lower() == "true"
+
+EMAIL_USE_SSL = os.getenv(
+    "EMAIL_USE_SSL", "False"
+).lower() == "true"
+
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
+
+DEFAULT_FROM_EMAIL = os.getenv(
+    "DEFAULT_FROM_EMAIL",
+    "noreply@amithp567.in"
+)
+
+SERVER_EMAIL = os.getenv(
+    "SERVER_EMAIL",
+    "noreply@amithp567.in"
+)
+
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")

@@ -39,6 +39,7 @@ class CustomUserAdmin(UserAdmin):
                 'full_name',
                 'email',
                 'role',
+                'google_id'
             )
         }),
         ('Authentication', {

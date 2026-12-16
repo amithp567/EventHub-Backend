@@ -41,6 +41,7 @@ class EventAdmin(admin.ModelAdmin):
         'id',
         'created_at',
         'updated_at',
+        'deleted_at'
     )
 
     date_hierarchy = 'date'
@@ -55,6 +56,8 @@ class EventAdmin(admin.ModelAdmin):
                 'description',
                 'poster',
                 'category',
+                'status',
+                'is_deleted'
             )
         }),
 
@@ -78,6 +81,7 @@ class EventAdmin(admin.ModelAdmin):
             'fields': (
                 'created_at',
                 'updated_at',
+                'deleted_at'
             )
         }),
     )
